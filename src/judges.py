@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import mlflow
 
@@ -64,7 +65,30 @@ def call_judge(client, provider: str, model: str, prompt: str) -> dict:
                 max_tokens=200
             )
             content = response.choices[0].message.content
-        else:
+
+        elif provider == "bedrock_gateway":
+            endpoint = os.environ.get("BEDROCK_GATEWAY_ENDPOINT", "Claus_Bedrock")
+            response = client.predict(
+                endpoint=endpoint,
+                inputs={
+                    "messages": [{"role": "user", "content": prompt}],
+                    "temperature": 0.1,
+                    "max_tokens": 200,
+                }
+            )
+            choices = response.get("choices", [])
+            content = choices[0]["message"]["content"] if choices else ""
+
+        elif provider == "bedrock_direct":
+            response = client.converse(
+                modelId=model if model else "anthropic.claude-3-sonnet-20240229-v1:0",
+                messages=[{"role": "user", "content": [{"text": prompt}]}],
+                inferenceConfig={"temperature": 0.1, "maxTokens": 200},
+            )
+            content_blocks = response["output"]["message"].get("content", [])
+            content = "\n".join(b["text"] for b in content_blocks if "text" in b)
+
+        else:  # anthropic
             response = client.messages.create(
                 model=model if model else "claude-sonnet-4-20250514",
                 max_tokens=200,

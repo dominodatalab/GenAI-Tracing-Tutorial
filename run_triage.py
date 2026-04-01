@@ -42,7 +42,7 @@ from src.agents import classify_incident, assess_impact, match_resources, draft_
 from src.judges import judge_classification, judge_response, judge_triage
 
 
-PROVIDERS = ["openai", "anthropic"]
+PROVIDERS = ["openai", "anthropic", "bedrock_gateway", "bedrock_direct"]
 VERTICALS = ["financial_services", "healthcare", "energy", "public_sector"]
 
 
@@ -66,13 +66,30 @@ def parse_args():
 # - Latency for each call
 # This creates detailed spans under your traced function.
 # =============================================================================
-def initialize_client(provider: str):
+def initialize_client(provider: str, config: dict = None):
     """Initialize LLM client and enable MLflow autologging."""
     if provider == "openai":
         from openai import OpenAI
         mlflow.openai.autolog()  # <-- Captures all OpenAI API calls
         return OpenAI()
-    else:
+
+    elif provider == "bedrock_gateway":
+        from mlflow.deployments import get_deploy_client
+        # Gateway endpoint name can be set via env var or config
+        bedrock_cfg = (config or {}).get("bedrock", {})
+        endpoint = bedrock_cfg.get("gateway_endpoint", "Claus_Bedrock")
+        os.environ.setdefault("BEDROCK_GATEWAY_ENDPOINT", endpoint)
+        deploy_uri = os.environ.get("DOMINO_MLFLOW_DEPLOYMENTS", "domino")
+        return get_deploy_client(deploy_uri)
+
+    elif provider == "bedrock_direct":
+        import boto3
+        mlflow.bedrock.autolog()  # <-- Captures all Bedrock API calls
+        bedrock_cfg = (config or {}).get("bedrock", {})
+        region = bedrock_cfg.get("region", os.environ.get("AWS_DEFAULT_REGION", "us-east-1"))
+        return boto3.client(service_name="bedrock-runtime", region_name=region)
+
+    else:  # anthropic
         from anthropic import Anthropic
         mlflow.anthropic.autolog()  # <-- Captures all Anthropic API calls
         return Anthropic()
@@ -138,12 +155,24 @@ def pipeline_evaluator(span) -> dict:
 # - autolog_frameworks: List of frameworks to capture (e.g., ["openai"])
 # - evaluator: Function that extracts metrics from the output
 # =============================================================================
+def _provider_to_autolog_framework(provider: str) -> str:
+    """Map provider name to MLflow autolog framework name."""
+    framework_map = {
+        "openai": "openai",
+        "anthropic": "anthropic",
+        "bedrock_direct": "bedrock",
+        "bedrock_gateway": "openai",  # Gateway uses OpenAI-compatible format
+    }
+    return framework_map.get(provider, provider)
+
+
 def create_triage_function(client, provider: str, model: str, config: dict):
     """Create a traced triage pipeline function."""
+    autolog_framework = _provider_to_autolog_framework(provider)
 
     @add_tracing(
         name="triage_incident",           # Span name in trace explorer
-        autolog_frameworks=[provider],     # Capture LLM calls for this provider
+        autolog_frameworks=[autolog_framework],  # Capture LLM calls for this provider
         evaluator=pipeline_evaluator       # Extract metrics from output
     )
     def triage_incident(incident: Incident):
@@ -313,7 +342,7 @@ def main():
     print(f"Model: {model}")
 
     # STEP 1: Initialize client with autologging
-    client = initialize_client(args.provider)
+    client = initialize_client(args.provider, config)
     print(f"MLflow autologging enabled for {args.provider}")
 
     # Load sample incidents

@@ -109,14 +109,31 @@ def init_session_state():
         st.session_state.user_evaluation = {}
 
 
-def initialize_client(provider: str, enable_autolog: bool = False):
+def initialize_client(provider: str, enable_autolog: bool = False, config: dict = None):
     """Initialize LLM client and optionally enable autolog for tracing."""
     if provider == "openai":
         from openai import OpenAI
         if enable_autolog and mlflow:
             mlflow.openai.autolog()
         return OpenAI()
-    else:
+
+    elif provider == "bedrock_gateway":
+        from mlflow.deployments import get_deploy_client
+        bedrock_cfg = (config or {}).get("bedrock", {})
+        endpoint = bedrock_cfg.get("gateway_endpoint", "Claus_Bedrock")
+        os.environ.setdefault("BEDROCK_GATEWAY_ENDPOINT", endpoint)
+        deploy_uri = os.environ.get("DOMINO_MLFLOW_DEPLOYMENTS", "domino")
+        return get_deploy_client(deploy_uri)
+
+    elif provider == "bedrock_direct":
+        import boto3
+        if enable_autolog and mlflow:
+            mlflow.bedrock.autolog()
+        bedrock_cfg = (config or {}).get("bedrock", {})
+        region = bedrock_cfg.get("region", os.environ.get("AWS_DEFAULT_REGION", "us-east-1"))
+        return boto3.client(service_name="bedrock-runtime", region_name=region)
+
+    else:  # anthropic
         from anthropic import Anthropic
         if enable_autolog and mlflow:
             mlflow.anthropic.autolog()
@@ -225,9 +242,20 @@ def pipeline_evaluator(span) -> dict:
 # - autolog_frameworks: List of LLM frameworks to capture (e.g., ["openai"])
 # - evaluator: Function that extracts metrics from the output
 # =============================================================================
+def _provider_to_autolog_framework(provider: str) -> str:
+    """Map provider name to MLflow autolog framework name."""
+    framework_map = {
+        "openai": "openai",
+        "anthropic": "anthropic",
+        "bedrock_direct": "bedrock",
+        "bedrock_gateway": "openai",  # Gateway uses OpenAI-compatible format
+    }
+    return framework_map.get(provider, provider)
+
+
 def create_traced_triage_function(client, provider: str, model: str, config: dict):
     """Create a traced triage function for the given provider."""
-    tracing_framework = "openai" if provider == "openai" else provider
+    tracing_framework = _provider_to_autolog_framework(provider)
 
     @add_tracing(
         name="triage_incident",           # Span name in trace explorer
@@ -350,10 +378,14 @@ def run_triage_with_tracing(provider: str, model: str, incident: Incident, confi
     if mlflow:
         if provider == "openai":
             mlflow.openai.autolog()  # Captures all OpenAI API calls
+        elif provider == "bedrock_direct":
+            mlflow.bedrock.autolog()  # Captures all Bedrock API calls
+        elif provider == "bedrock_gateway":
+            pass  # Gateway calls tracked via MLflow deployment client
         else:
             mlflow.anthropic.autolog()  # Captures all Anthropic API calls
 
-    client = initialize_client(provider, enable_autolog=False)
+    client = initialize_client(provider, enable_autolog=False, config=config)
     triage_incident = create_traced_triage_function(client, provider, model, config)
 
     # Run within DominoRun context to create MLflow run
@@ -885,7 +917,9 @@ def main():
 
     model_options = {
         "OpenAI (GPT-4o-mini)": "openai",
-        "Anthropic (Claude Sonnet)": "anthropic"
+        "Anthropic (Claude Sonnet)": "anthropic",
+        "Bedrock via Gateway": "bedrock_gateway",
+        "Bedrock Direct (boto3)": "bedrock_direct",
     }
 
     col1, col2 = st.columns(2)
@@ -902,9 +936,11 @@ def main():
     with col2:
         model_info = {
             "openai": "gpt-4o-mini",
-            "anthropic": "claude-sonnet-4-20250514"
+            "anthropic": "claude-sonnet-4-20250514",
+            "bedrock_gateway": config.get("models", {}).get("bedrock_gateway", "anthropic.claude-3-sonnet-20240229-v1:0"),
+            "bedrock_direct": config.get("models", {}).get("bedrock_direct", "anthropic.claude-3-sonnet-20240229-v1:0"),
         }
-        st.text_input("Model", value=model_info[provider], disabled=True)
+        st.text_input("Model", value=model_info.get(provider, "unknown"), disabled=True)
 
     model_config = config.get("models", {}).get(provider, {})
     if isinstance(model_config, dict):
