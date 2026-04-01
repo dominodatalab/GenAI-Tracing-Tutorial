@@ -17,7 +17,7 @@ import yaml
 BASE_CONFIG_PATH = "/mnt/code/config.yaml"
 EXAMPLE_DATA_PATH = "/mnt/code/example-data"
 VERTICALS = ["financial_services", "healthcare", "energy", "public_sector"]
-PROVIDERS = ["openai", "anthropic", "bedrock_gateway", "bedrock_direct"]
+PROVIDERS = ["openai", "anthropic", "bedrock_direct"]
 
 
 def get_project_name() -> str:

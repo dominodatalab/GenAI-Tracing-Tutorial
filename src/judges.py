@@ -1,5 +1,4 @@
 import json
-import os
 import re
 import mlflow
 
@@ -65,19 +64,6 @@ def call_judge(client, provider: str, model: str, prompt: str) -> dict:
                 max_tokens=200
             )
             content = response.choices[0].message.content
-
-        elif provider == "bedrock_gateway":
-            endpoint = os.environ.get("BEDROCK_GATEWAY_ENDPOINT", "Claus_Bedrock")
-            response = client.predict(
-                endpoint=endpoint,
-                inputs={
-                    "messages": [{"role": "user", "content": prompt}],
-                    "temperature": 0.1,
-                    "max_tokens": 200,
-                }
-            )
-            choices = response.get("choices", [])
-            content = choices[0]["message"]["content"] if choices else ""
 
         elif provider == "bedrock_direct":
             response = client.converse(

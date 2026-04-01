@@ -1,5 +1,4 @@
 import json
-import os
 import re
 import mlflow
 from mlflow.entities import SpanType
@@ -64,9 +63,6 @@ def call_with_tools(client, provider: str, model: str, messages: list,
     if provider == "openai":
         tools = config_to_openai_tools(tool_configs) if tool_configs else None
         return _openai_tool_loop(client, model, messages, tools, temperature, max_tokens)
-    elif provider == "bedrock_gateway":
-        tools = config_to_openai_tools(tool_configs) if tool_configs else None
-        return _bedrock_gateway_tool_loop(client, model, messages, tools, temperature, max_tokens)
     elif provider == "bedrock_direct":
         tools = config_to_bedrock_tools(tool_configs) if tool_configs else None
         return _bedrock_direct_tool_loop(client, model, messages, tools, temperature, max_tokens)
@@ -149,51 +145,6 @@ def _anthropic_tool_loop(client, model, messages, tools, temperature, max_tokens
         # Add assistant response and tool results to conversation
         messages.append({"role": "assistant", "content": response.content})
         messages.append({"role": "user", "content": tool_results})
-
-
-def _bedrock_gateway_tool_loop(client, model, messages, tools, temperature, max_tokens):
-    """Handle Bedrock Gateway (MLflow Deployment Client) tool calling loop.
-
-    The gateway exposes an OpenAI-compatible chat completions interface via
-    mlflow.deployments.get_deploy_client(). Messages and tools use OpenAI format.
-    """
-    endpoint = os.environ.get("BEDROCK_GATEWAY_ENDPOINT", "Claus_Bedrock")
-
-    while True:
-        inputs = {
-            "messages": messages,
-            "temperature": temperature,
-            "max_tokens": max_tokens,
-        }
-        if tools:
-            inputs["tools"] = tools
-
-        response = client.predict(endpoint=endpoint, inputs=inputs)
-
-        # Response is dict in OpenAI-compatible format
-        choices = response.get("choices", [])
-        if not choices:
-            return response.get("content", "")
-
-        msg = choices[0].get("message", {})
-        tool_calls = msg.get("tool_calls")
-
-        if not tool_calls:
-            return msg.get("content", "")
-
-        # Append assistant message with tool calls
-        messages.append(msg)
-
-        for tool_call in tool_calls:
-            fn = tool_call.get("function", {})
-            fn_name = fn.get("name", "")
-            fn_args = json.loads(fn.get("arguments", "{}"))
-            result = TOOL_FUNCTIONS[fn_name](**fn_args)
-            messages.append({
-                "role": "tool",
-                "tool_call_id": tool_call.get("id", ""),
-                "content": json.dumps(result)
-            })
 
 
 def _bedrock_direct_tool_loop(client, model, messages, tools, temperature, max_tokens):

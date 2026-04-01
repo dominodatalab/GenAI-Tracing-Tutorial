@@ -42,7 +42,7 @@ from src.agents import classify_incident, assess_impact, match_resources, draft_
 from src.judges import judge_classification, judge_response, judge_triage
 
 
-PROVIDERS = ["openai", "anthropic", "bedrock_gateway", "bedrock_direct"]
+PROVIDERS = ["openai", "anthropic", "bedrock_direct"]
 VERTICALS = ["financial_services", "healthcare", "energy", "public_sector"]
 
 
@@ -72,15 +72,6 @@ def initialize_client(provider: str, config: dict = None):
         from openai import OpenAI
         mlflow.openai.autolog()  # <-- Captures all OpenAI API calls
         return OpenAI()
-
-    elif provider == "bedrock_gateway":
-        from mlflow.deployments import get_deploy_client
-        # Gateway endpoint name can be set via env var or config
-        bedrock_cfg = (config or {}).get("bedrock", {})
-        endpoint = bedrock_cfg.get("gateway_endpoint", "Claus_Bedrock")
-        os.environ.setdefault("BEDROCK_GATEWAY_ENDPOINT", endpoint)
-        deploy_uri = os.environ.get("DOMINO_MLFLOW_DEPLOYMENTS", "domino")
-        return get_deploy_client(deploy_uri)
 
     elif provider == "bedrock_direct":
         import boto3
@@ -161,7 +152,6 @@ def _provider_to_autolog_framework(provider: str) -> str:
         "openai": "openai",
         "anthropic": "anthropic",
         "bedrock_direct": "bedrock",
-        "bedrock_gateway": "openai",  # Gateway uses OpenAI-compatible format
     }
     return framework_map.get(provider, provider)
 

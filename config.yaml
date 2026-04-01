@@ -5,11 +5,9 @@ description: Multi-agent incident triage system
 models:
   openai: "gpt-4o-mini"
   anthropic: "claude-sonnet-4-20250514"
-  bedrock_gateway: "anthropic.claude-3-sonnet-20240229-v1:0"
-  bedrock_direct: "anthropic.claude-3-sonnet-20240229-v1:0"
+  bedrock_direct: "amazon.nova-pro-v1:0"
 
 bedrock:
-  gateway_endpoint: "Claus_Bedrock"
   region: "us-east-1"
 
 tools:

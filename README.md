@@ -46,11 +46,7 @@ Sample incidents for Financial Services, Healthcare, Energy, and Public Sector.
    - Go to **Account Settings** > **User Environment Variables**
    - Add `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`
 
-2. **For Bedrock via AI Gateway (recommended):**
-   - Admin: Go to **Endpoints > Gateway LLMs** in Domino and create an AWS Bedrock endpoint
-   - Users: Select "Bedrock via Gateway" as the provider — no AWS credentials needed in your workspace
-
-3. **For Bedrock Direct (boto3):**
+2. **For Bedrock Direct (boto3):**
    - Add AWS credentials as Domino user environment variables:
      - `AWS_ACCESS_KEY_ID`
      - `AWS_SECRET_ACCESS_KEY`
@@ -77,7 +73,7 @@ Deploy TriageFlow as an agentic system with a Streamlit interface for interactio
 See [Deploy Agentic Systems](https://docs.dominodatalab.com/en/cloud/user_guide/5aedde/deploy-agentic-systems/) for detailed instructions.
 
 **Features:**
-- Select provider (OpenAI/Anthropic/Bedrock Gateway/Bedrock Direct) and industry vertical
+- Select provider (OpenAI/Anthropic/Bedrock Direct) and industry vertical
 - Choose from sample tickets or enter custom incidents
 - View agent responses with reasoning
 - See LLM judge scores and rationales
