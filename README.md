@@ -20,7 +20,7 @@ Each agent uses dedicated tools to query historical data, check resource availab
 ### Tracing and Observability
 
 - **Unified Trace Tree** - All agents, tools, and LLM calls appear in one hierarchical trace
-- **Automatic Instrumentation** - Uses `@add_tracing` decorator with `mlflow.openai.autolog()` or `mlflow.anthropic.autolog()` frameworks
+- **Automatic Instrumentation** - Uses `@add_tracing` decorator with `mlflow.openai.autolog()`, `mlflow.anthropic.autolog()`, or `mlflow.bedrock.autolog()` frameworks
 - **Aggregated Metrics** - `DominoRun` captures statistical summaries (mean, median) across traces
 
 ### LLM Judges
@@ -51,6 +51,7 @@ Sample incidents for Financial Services, Healthcare, Energy, and Public Sector.
      - `AWS_ACCESS_KEY_ID`
      - `AWS_SECRET_ACCESS_KEY`
      - `AWS_DEFAULT_REGION` (defaults to `us-east-1`)
+   - The default Bedrock model is `amazon.nova-pro-v1:0`. To change it, edit the `bedrock_direct` entry under `models` in `config.yaml`. Any model that supports the Bedrock Converse API with tool use will work (e.g., `us.anthropic.claude-sonnet-4-20250514-v1:0`).
 
 ## Usage
 
